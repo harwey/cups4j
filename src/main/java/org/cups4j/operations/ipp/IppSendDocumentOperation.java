@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.*;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Map;
@@ -207,11 +208,27 @@ public class IppSendDocumentOperation extends IppPrintJobOperation {
         ByteBuffer ippHeader = getIppHeader(url, map);
         IppResult ippResult = sendRequest(printer, url, ippHeader, document, creds);
         if ((ippResult.getHttpStatusCode() == 426) && "http".equalsIgnoreCase(url.getScheme())) {
-            URI https = URI.create(url.toString().replace("http", "https"));
+            URI https = toHttps(url);
             LOG.warn("Access with {} failed - will try now {} as printerURL.", url, https);
-            ippResult = sendRequest(printer, https, getIppHeader(url, map), document, creds);
+            ippResult = sendRequest(printer, https, getIppHeader(https, map), document, creds);
         }
         return ippResult;
+    }
+
+    private static URI toHttps(URI uri) {
+        if (!"http".equalsIgnoreCase(uri.getScheme())) {
+            return uri;
+        }
+        String host = uri.getHost();
+        if (host == null || host.isEmpty()) {
+            throw new IllegalArgumentException("URI has no host: " + uri);
+        }
+        try {
+            return new URI("https", uri.getUserInfo(), host, uri.getPort(), uri.getPath(),
+                    uri.getQuery(), uri.getFragment());
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Cannot convert " + uri + " to https", e);
+        }
     }
 
     /**
@@ -300,7 +317,7 @@ public class IppSendDocumentOperation extends IppPrintJobOperation {
         InputStream inputStream =
                 new SequenceInputStream(headerStream, documentStream);
         ippRequest.setEntity(inputStream, IPP_MIME_TYPE);
-        IppHttp.setHttpHeaders(ippRequest, printer, creds);
+        IppHttp.setHttpHeaders(ippRequest, printer, creds, uri);
 
         IppClient client = IppHttp.createHttpClient();
         IppResponseHandler<IppResult> handler =

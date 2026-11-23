@@ -17,6 +17,7 @@ import java.net.URL;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -85,13 +86,61 @@ public class CupsClient {
   }
 
   public static URI toURI(String host, int port) {
+    return toURI("http", host, port);
+  }
+
+  /**
+   * Creates a CUPS base URI for the given scheme, host and port.
+   * <p>
+   * Only {@code http} and {@code https} are accepted. The host must not
+   * contain user info, a path, a query, a fragment or whitespace, so that
+   * input like {@code cups@evil.example} cannot redirect the request to a
+   * different server. IPv6 literals may be given with or without brackets.
+   * </p>
+   *
+   * @param scheme scheme, either {@code http} or {@code https}
+   * @param host   host, e.g. {@code cups.example.com} or {@code ::1}
+   * @param port   port between 0 and 65535
+   * @return CUPS base URI
+   * @throws IllegalArgumentException if scheme, host or port are invalid
+   * @since 0.8.4
+   */
+  public static URI toURI(String scheme, String host, int port) {
+    String normalizedScheme = (scheme == null) ? null : scheme.toLowerCase(Locale.ROOT);
+    if (!"http".equals(normalizedScheme) && !"https".equals(normalizedScheme)) {
+      throw new IllegalArgumentException("The scheme specified: <" + scheme + "> is not valid");
+    }
+    String normalizedHost = validateHost(host);
+    if (port < 0 || port > 65535) {
+      throw new IllegalArgumentException("The specified port number: <" + port + "> is not valid");
+    }
+    try {
+      return new URI(normalizedScheme, null, normalizedHost, port, null, null, null);
+    } catch (URISyntaxException e) {
+      throw new IllegalArgumentException("The hostname specified: <" + host + "> is not valid", e);
+    }
+  }
+
+  private static String validateHost(String host) {
     if (host == null || host.isEmpty()) {
       throw new IllegalArgumentException("The hostname specified: <" + host + "> is not valid");
     }
-    if (port < 0) {
-      throw new IllegalArgumentException("The specified port number: <" + port + "> is not valid");
+    String normalizedHost = host;
+    if (normalizedHost.startsWith("[") && normalizedHost.endsWith("]")) {
+      normalizedHost = normalizedHost.substring(1, normalizedHost.length() - 1);
     }
-    return URI.create(String.format("http://%s:%d", host, port));
+    if (normalizedHost.isEmpty()) {
+      throw new IllegalArgumentException("The hostname specified: <" + host + "> is not valid");
+    }
+    for (int i = 0; i < normalizedHost.length(); i++) {
+      char ch = normalizedHost.charAt(i);
+      if (Character.isISOControl(ch) || Character.isWhitespace(ch)
+          || ch == '@' || ch == '/' || ch == '?' || ch == '#' || ch == '\\'
+          || ch == '[' || ch == ']') {
+        throw new IllegalArgumentException("The hostname specified: <" + host + "> is not valid");
+      }
+    }
+    return normalizedHost;
   }
 
   public CupsClient(URI cupsURL) {
@@ -102,10 +151,6 @@ public class CupsClient {
     this.cupsURL = cupsURL;
     this.user = userName;
     this.creds = creds;
-  }
-
-  private String getHost() {
-    return cupsURL.getHost();
   }
 
   private int getPort() {
@@ -129,8 +174,7 @@ public class CupsClient {
    * @throws IOException in case of problems
    */
   public List<CupsPrinter> getPrintersWithoutDefault() throws IOException {
-    CupsGetPrintersOperation cgp = new CupsGetPrintersOperation();
-    return cgp.getPrinters(getHost(), getPort(), creds);
+    return new CupsGetPrintersOperation().getPrinters(cupsURL, creds);
   }
 
   /**
@@ -410,7 +454,7 @@ public class CupsClient {
    * @throws IOException in case of problems
    */
   public boolean cancelJob(CupsPrinter printer, int jobID) throws IOException {
-    return new IppCancelJobOperation(getPort()).cancelJob(getHost(), user, jobID, printer, creds);
+    return new IppCancelJobOperation(getPort()).cancelJob(cupsURL, user, jobID, printer, creds);
   }
 
   /**
@@ -423,7 +467,7 @@ public class CupsClient {
    * @throws IOException in case of problems
    */
   public boolean holdJob(CupsPrinter printer, int jobID) throws IOException {
-    return new IppHoldJobOperation(getPort()).holdJob(getHost(), user, jobID, printer, creds);
+    return new IppHoldJobOperation(getPort()).holdJob(cupsURL, user, jobID, printer, creds);
   }
 
   /**
@@ -436,7 +480,7 @@ public class CupsClient {
    * @throws IOException in case of problems
    */
   public boolean releaseJob(CupsPrinter printer, int jobID) throws IOException {
-    return new IppReleaseJobOperation(getPort()).releaseJob(getHost(), user, jobID, printer, creds);
+    return new IppReleaseJobOperation(getPort()).releaseJob(cupsURL, user, jobID, printer, creds);
   }
 
   /**
@@ -451,9 +495,7 @@ public class CupsClient {
    */
   public boolean moveJob(int jobID, String userName, CupsPrinter currentPrinter, CupsPrinter targetPrinter)
       throws IOException {
-    String currentHost = currentPrinter.getPrinterURI().getHost();
-
-    return new CupsMoveJobOperation(getPort()).moveJob(currentPrinter, currentHost, userName, jobID,
+    return new CupsMoveJobOperation(getPort()).moveJob(currentPrinter, cupsURL, userName, jobID,
         targetPrinter.getPrinterURI(), creds);
   }
 

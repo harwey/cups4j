@@ -111,4 +111,63 @@ public class CupsClientTest {
         otherClient.resolvePrinterURI("/printers/my-printer"));
   }
 
+  @Test
+  void toURIUsesGivenScheme() {
+    assertEquals(URI.create("https://cups.example.com:631"),
+        CupsClient.toURI("https", "cups.example.com", 631));
+    assertEquals(URI.create("http://cups.example.com:631"),
+        CupsClient.toURI("http", "cups.example.com", 631));
+  }
+
+  @Test
+  void toURITwoArgVariantUsesHttp() {
+    assertEquals(URI.create("http://cups.example.com:631"),
+        CupsClient.toURI("cups.example.com", 631));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ftp", "ipp", "ipps", "file", ""})
+  void toURIRejectsUnsupportedScheme(String scheme) {
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI(scheme, "cups.example.com", 631), "scheme: " + scheme);
+  }
+
+  @Test
+  void toURIRejectsNullScheme() {
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI(null, "cups.example.com", 631));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"cups@evil.example", "evil.example/path", "evil.example?x=1",
+      "evil.example#fragment", "evil.example\\path", "evil example.com", "evil.example\t"})
+  void toURIRejectsUnsafeHost(String host) {
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI(host, 631), "host: " + host);
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI("https", host, 631), "host: " + host);
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  void toURIRejectsMissingHost(String host) {
+    assertThrows(IllegalArgumentException.class, () -> CupsClient.toURI(host, 631));
+    assertThrows(IllegalArgumentException.class, () -> CupsClient.toURI("https", host, 631));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 65536, 70000})
+  void toURIRejectsInvalidPort(int port) {
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI("cups.example.com", port), "port: " + port);
+    assertThrows(IllegalArgumentException.class,
+        () -> CupsClient.toURI("https", "cups.example.com", port), "port: " + port);
+  }
+
+  @Test
+  void toURISupportsIPv6() {
+    assertEquals(URI.create("http://[::1]:631"), CupsClient.toURI("::1", 631));
+    assertEquals(URI.create("https://[::1]:631"), CupsClient.toURI("https", "::1", 631));
+  }
+
 }

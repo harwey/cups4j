@@ -14,6 +14,7 @@
   * [Get specific printer by URL](#get-specific-printer-by-url)
   * [Add and delete printers](#add-and-delete-printers)
   * [Add extra PrintJob attributes](#add-extra-printjob-attributes)
+* [Security](#security)
 * [More Infos](#more-infos)
 * [License](LICENSE)
 
@@ -43,7 +44,19 @@ PrintRequestResult printRequestResult = cupsPrinter.print(printJob);
 
 ### Connect to custom host
 ```java
-CupsClient cupsClient = new CupsClient(URI.create("http://127.0.0.1:631"));
+CupsClient cupsClient = new CupsClient(URI.create("https://cups.example.com:631"));
+```
+
+Use `https://` whenever possible. The scheme of the client URI is
+preserved by all operations, including `cancelJob(..)`, `holdJob(..)`,
+`releaseJob(..)` and `moveJob(..)`. The `ipp://` and `ipps://` schemes are used
+for printer URIs inside IPP attributes, not for the `CupsClient` base URI.
+
+A base URI can also be built explicitly with validation:
+
+```java
+URI cupsURI = CupsClient.toURI("https", "cups.example.com", 631);
+CupsClient cupsClient = new CupsClient(cupsURI);
 ```
 
 ### Get specific printer by URL
@@ -76,7 +89,7 @@ PrintJob printJob = new PrintJob.Builder(bytes)
 ### Add and delete printers
 Adding and deleting printers requires CUPS administrator credentials:
 ```java
-CupsClient cupsClient = new CupsClient("cups.example.com", 631, "admin",
+CupsClient cupsClient = new CupsClient(URI.create("https://cups.example.com:631"), "admin",
         new CupsAuthentication("admin", "secret"));
 
 // add a network printer as raw queue
@@ -95,6 +108,34 @@ cupsClient.addPrinter("printer-1", URI.create("ipp://192.168.1.52:631/ipp/print"
         "Network printer 2nd floor", "2nd floor");
 cupsClient.deletePrinter("printer-1");
 ```
+
+## Security
+
+**Use HTTPS.** `https://` is the recommended transport for the `CupsClient` URI.
+The scheme of the client URI is preserved for every request, so an HTTPS client
+does not silently fall back to plain HTTP. Constructors that take a host and
+port create an `http://` URI; pass a `URI` to the `CupsClient` constructor to
+use HTTPS.
+
+**Basic authentication over plain HTTP is disabled by default.** If credentials
+are configured and a request uses `http://` (or `ipp://`), cups4j throws an
+`IllegalStateException` before any credentials are sent. This prevents user
+names and passwords from being transmitted in clear text. For a trusted
+environment, e.g. a local test server, you can opt in explicitly:
+
+```bash
+java -Dcups4j.allowInsecureAuth=true ...
+```
+
+or in code before the first request:
+
+```java
+System.setProperty("cups4j.allowInsecureAuth", "true");
+```
+
+**Host and port are validated.** `CupsClient.toURI(..)` accepts only `http` and
+`https`, rejects user info and path, query or fragment characters in the host,
+and rejects ports outside `0..65535`. IPv6 literals such as `::1` are supported.
 
 ## More Infos
 

@@ -18,7 +18,6 @@ package org.cups4j.operations.cups;
 import ch.ethz.vppserver.ippclient.IppResult;
 import ch.ethz.vppserver.ippclient.IppTag;
 import org.cups4j.CupsAuthentication;
-import org.cups4j.CupsClient;
 import org.cups4j.CupsPrinter;
 import org.cups4j.PrintRequestResult;
 import org.cups4j.operations.IppOperation;
@@ -92,14 +91,14 @@ public class CupsMoveJobOperation extends IppOperation {
   }
 
   /**
-   * Cancels a print job on the IPP server running on the given host.
-   * 
+   * Moves a print job on the IPP server running on the given host.
+   *
    * @param hostname         host name
    * @param userName         user name
    * @param jobID            job ID
    * @param targetPrinterURL printer URL
    * @param creds            credential
-   * @return true on successful cancelation otherwise false.
+   * @return true on success otherwise false
    * @throws IOException in case of I/O problems
    * @deprecated use {@link #moveJob(CupsPrinter, String, String, int, URI, CupsAuthentication)}
    */
@@ -110,33 +109,48 @@ public class CupsMoveJobOperation extends IppOperation {
   }
 
   /**
-   * Cancels a print job on the IPP server running on the given host.
+   * Moves a print job on the IPP server running on the given host.
    *
    * @param hostname         host name
    * @param userName         user name
    * @param jobID            job ID
    * @param targetPrinterURL printer URL
    * @param creds            credential
-   * @return true on successful cancelation otherwise false.
+   * @return true on success otherwise false
    * @throws IOException in case of I/O problems
    * @since 0.8
    */
   public boolean moveJob(CupsPrinter printer, String hostname, String userName, int jobID,
                          URI targetPrinterURL, CupsAuthentication creds) throws IOException {
-    Map<String, String> map = new HashMap<>();
+    return sendMoveJob(printer, createURI(hostname, "/jobs/" + jobID), userName,
+        targetPrinterURL, creds);
+  }
 
-    if (userName == null) {
-      userName = CupsClient.DEFAULT_USER;
-    }
-    map.put("requesting-user-name", userName);
+  /**
+   * Moves a print job using the scheme and authority of the given CUPS base
+   * URI.
+   *
+   * @param printer          printer
+   * @param baseURI          CUPS base URI, e.g. {@code https://cups.example.com:631}
+   * @param userName         user name
+   * @param jobID            job ID
+   * @param targetPrinterURL target printer URI
+   * @param creds            credentials
+   * @return true on success otherwise false
+   * @throws IOException in case of I/O problems
+   * @since 0.8.4
+   */
+  public boolean moveJob(CupsPrinter printer, URI baseURI, String userName, int jobID,
+                         URI targetPrinterURL, CupsAuthentication creds) throws IOException {
+    return sendMoveJob(printer, createURI(baseURI, "/jobs/" + jobID), userName,
+        targetPrinterURL, creds);
+  }
 
-    URI url = createURI(hostname, "/jobs/" + jobID);
-    map.put("job-uri", url.toString());
-
-    map.put("target-printer-uri", stripPortNumber(targetPrinterURL));
-
-    IppResult result = request(printer, url, map, creds);
-    // IppResultPrinter.print(result);
+  private boolean sendMoveJob(CupsPrinter printer, URI jobURI, String userName,
+                              URI targetPrinterURL, CupsAuthentication creds) throws IOException {
+    Map<String, String> attributes = new HashMap<>();
+    attributes.put("target-printer-uri", stripPortNumber(targetPrinterURL));
+    IppResult result = requestJobOperation(printer, jobURI, userName, attributes, creds);
     return new PrintRequestResult(result).isSuccessfulResult();
   }
 

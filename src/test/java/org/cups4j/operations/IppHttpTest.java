@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class IppHttpTest {
 
     private static final URI PRINTER_URI = URI.create("ipp://localhost:631/printers/test");
+    private static final URI HTTP_URI = URI.create("http://localhost:631/printers/test");
+    private static final URI HTTPS_URI = URI.create("https://localhost:631/printers/test");
     private static final String PRINTER_NAME = "my-test-printer";
     private static final CupsAuthentication AUTH = new CupsAuthentication("alice", "secret");
 
@@ -90,6 +92,83 @@ public final class IppHttpTest {
     public void testSetHttpHeadersWithBasicAuth() {
         TestHttpRequest request = new TestHttpRequest();
         IppHttp.setHttpHeaders(request, null, AUTH);
+        String authHeader = request.getHeader("Authorization");
+        assertNotNull(authHeader);
+        assertTrue(authHeader.startsWith("Basic "));
+    }
+
+    @Test
+    public void testSetHttpHeadersRejectsBasicAuthOverHttp() {
+        String previous = System.getProperty("cups4j.allowInsecureAuth");
+        System.setProperty("cups4j.allowInsecureAuth", "false");
+        try {
+            TestHttpRequest request = new TestHttpRequest();
+            assertThrows(IllegalStateException.class,
+                    () -> IppHttp.setHttpHeaders(request, null, AUTH, HTTP_URI));
+            assertNull(request.getHeader("Authorization"));
+        } finally {
+            if (previous == null) {
+                System.clearProperty("cups4j.allowInsecureAuth");
+            } else {
+                System.setProperty("cups4j.allowInsecureAuth", previous);
+            }
+        }
+    }
+
+    @Test
+    public void testSetHttpHeadersAllowsBasicAuthOverHttps() {
+        TestHttpRequest request = new TestHttpRequest();
+        IppHttp.setHttpHeaders(request, null, AUTH, HTTPS_URI);
+        String authHeader = request.getHeader("Authorization");
+        assertNotNull(authHeader);
+        assertTrue(authHeader.startsWith("Basic "));
+    }
+
+    @Test
+    public void testSetHttpHeadersAllowsBasicAuthOverHttpWithOptIn() {
+        String previous = System.getProperty("cups4j.allowInsecureAuth");
+        System.setProperty("cups4j.allowInsecureAuth", "true");
+        try {
+            TestHttpRequest request = new TestHttpRequest();
+            IppHttp.setHttpHeaders(request, null, AUTH, HTTP_URI);
+            String authHeader = request.getHeader("Authorization");
+            assertNotNull(authHeader);
+            assertTrue(authHeader.startsWith("Basic "));
+        } finally {
+            if (previous == null) {
+                System.clearProperty("cups4j.allowInsecureAuth");
+            } else {
+                System.setProperty("cups4j.allowInsecureAuth", previous);
+            }
+        }
+    }
+
+    @Test
+    public void testSetHttpHeadersAllowsHttpWithoutCredentials() {
+        TestHttpRequest request = new TestHttpRequest();
+        IppHttp.setHttpHeaders(request, null, null, HTTP_URI);
+        assertNull(request.getHeader("Authorization"));
+    }
+
+    @Test
+    public void testSetHttpHeadersAllowsHttpWithBlankCredentials() {
+        TestHttpRequest request = new TestHttpRequest();
+        CupsAuthentication blankAuth = new CupsAuthentication("", "secret");
+        IppHttp.setHttpHeaders(request, null, blankAuth, HTTP_URI);
+        assertNull(request.getHeader("Authorization"));
+    }
+
+    @Test
+    public void testSetHttpHeadersRejectsNonHttpScheme() {
+        TestHttpRequest request = new TestHttpRequest();
+        assertThrows(IllegalArgumentException.class, () -> IppHttp.setHttpHeaders(request, null, AUTH,
+                URI.create("ftp://localhost:631/printers/test")));
+    }
+
+    @Test
+    public void testSetHttpHeadersWithNullUriKeepsBasicAuth() {
+        TestHttpRequest request = new TestHttpRequest();
+        IppHttp.setHttpHeaders(request, null, AUTH, null);
         String authHeader = request.getHeader("Authorization");
         assertNotNull(authHeader);
         assertTrue(authHeader.startsWith("Basic "));

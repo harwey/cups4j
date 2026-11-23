@@ -44,7 +44,7 @@ public class CupsGetDefaultOperation extends IppOperation {
   }
 
   public CupsPrinter getDefaultPrinter(String hostname, int port, CupsAuthentication creds) throws IOException {
-    return getDefaultPrinter(URI.create("http://" + hostname + ":" + port), creds);
+    return getDefaultPrinter(CupsClient.toURI(hostname, port), creds);
   }
 
   public CupsPrinter getDefaultPrinter(URI uri, CupsAuthentication creds) throws IOException {
