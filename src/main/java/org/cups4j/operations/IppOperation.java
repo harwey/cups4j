@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.util.HashMap;
 import java.util.Map;
 
 public abstract class IppOperation {
@@ -232,7 +233,7 @@ public abstract class IppOperation {
     IppClient client = IppHttp.createHttpClient();
 
     IppRequest ippRequest = IppHttp.createRequest(url);
-    IppHttp.setHttpHeaders(ippRequest, printer, creds);
+    IppHttp.setHttpHeaders(ippRequest, printer, creds, url);
 
     byte[] bytes = new byte[ippBuf.limit()];
     ippBuf.get(bytes);
@@ -306,11 +307,66 @@ public abstract class IppOperation {
   }
 
   protected URI createURI(String hostname, String path) {
-    switch (ippPort) {
-      case 80:  return URI.create("http://" + hostname + path);
-      case 443: return URI.create("https://" + hostname + path);
-      default:  return URI.create("http://" + hostname + ":" + ippPort + path);
+    String scheme = (ippPort == 443) ? "https" : "http";
+    return createURI(CupsClient.toURI(scheme, hostname, ippPort), path);
+  }
+
+  /**
+   * Creates an URI for the given CUPS base URI and path.
+   * <p>
+   * Scheme, host and port are taken from {@code baseURI}, so an
+   * {@code https} client never silently falls back to plain {@code http}.
+   * </p>
+   *
+   * @param baseURI CUPS base URI
+   * @param path    path, e.g. {@code /jobs/42}
+   * @return URI with the scheme and authority of {@code baseURI}
+   * @throws IllegalArgumentException if {@code baseURI} has no scheme or host
+   * @since 0.8.4
+   */
+  protected URI createURI(URI baseURI, String path) {
+    if (baseURI == null) {
+      throw new IllegalArgumentException("CUPS URI must not be null");
     }
+    String scheme = baseURI.getScheme();
+    if (scheme == null) {
+      throw new IllegalArgumentException("CUPS URI has no scheme: " + baseURI);
+    }
+    String host = baseURI.getHost();
+    if (host == null || host.isEmpty()) {
+      throw new IllegalArgumentException("CUPS URI has no host: " + baseURI);
+    }
+    try {
+      return new URI(scheme, null, host, baseURI.getPort(), path, null, null);
+    } catch (URISyntaxException e) {
+      throw new IllegalArgumentException(
+          "Cannot build URI for " + baseURI + " and path " + path, e);
+    }
+  }
+
+  /**
+   * Sends a job operation for the given job URI.
+   *
+   * @param printer    printer
+   * @param jobURI     job URI, e.g. {@code https://cups.example.com:631/jobs/42}
+   * @param userName   requesting user name, may be {@code null}
+   * @param attributes additional operation attributes, may be {@code null}
+   * @param creds      credentials
+   * @return IPP result
+   * @throws IOException in case of I/O problems
+   * @since 0.8.4
+   */
+  protected IppResult requestJobOperation(CupsPrinter printer, URI jobURI, String userName,
+                                          Map<String, String> attributes,
+                                          CupsAuthentication creds) throws IOException {
+    Map<String, String> map = new HashMap<>();
+    map.put("requesting-user-name",
+        (userName == null) ? CupsClient.DEFAULT_USER : userName);
+    map.put("job-uri", jobURI.toString());
+    if (attributes != null) {
+      map.putAll(attributes);
+    }
+    return request(printer, jobURI, map, creds);
   }
 
   /**

@@ -35,6 +35,10 @@ class IppOperationTest {
     URI printerURI(URI cupsURI, String printerName) {
       return toPrinterURI(cupsURI, printerName);
     }
+
+    URI jobURI(URI baseURI, String path) {
+      return createURI(baseURI, path);
+    }
   }
 
   @ParameterizedTest
@@ -82,6 +86,34 @@ class IppOperationTest {
         operation.printerURI(CUPS_URI, "%2e%2e%2fadmin"));
     assertEquals(URI.create("ipp://cups.example.com:631/printers/50%25"),
         operation.printerURI(CUPS_URI, "50%"));
+  }
+
+  @Test
+  void createURIPreservesHttpScheme() {
+    TestOperation operation = new TestOperation();
+    assertEquals(URI.create("http://cups.example.com:631/jobs/42"),
+        operation.jobURI(URI.create("http://cups.example.com:631"), "/jobs/42"));
+  }
+
+  @Test
+  void createURIPreservesHttpsScheme() {
+    TestOperation operation = new TestOperation();
+    assertEquals(URI.create("https://cups.example.com:631/jobs/42"),
+        operation.jobURI(URI.create("https://cups.example.com:631"), "/jobs/42"));
+  }
+
+  @Test
+  void createURIPreservesCustomPort() {
+    TestOperation operation = new TestOperation();
+    assertEquals(URI.create("https://cups.example.com:8443/jobs/42"),
+        operation.jobURI(URI.create("https://cups.example.com:8443"), "/jobs/42"));
+  }
+
+  @Test
+  void createURIPreservesIPv6Host() {
+    TestOperation operation = new TestOperation();
+    assertEquals(URI.create("http://[::1]:631/jobs/42"),
+        operation.jobURI(URI.create("http://[::1]:631"), "/jobs/42"));
   }
 
 }

@@ -193,7 +193,7 @@ public class IppCreateJobOperation extends IppOperation {
         IppClient client = IppHttp.createHttpClient();
 
         IppRequest ippRequest = IppHttp.createRequest(uri);
-        IppHttp.setHttpHeaders(ippRequest, printer, creds);
+        IppHttp.setHttpHeaders(ippRequest, printer, creds, uri);
 
         byte[] bytes = new byte[ippBuf.limit()];
         ippBuf.get(bytes);

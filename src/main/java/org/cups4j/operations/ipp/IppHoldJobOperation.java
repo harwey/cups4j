@@ -18,7 +18,6 @@ package org.cups4j.operations.ipp;
 import ch.ethz.vppserver.ippclient.IppResult;
 import ch.ethz.vppserver.ippclient.IppTag;
 import org.cups4j.CupsAuthentication;
-import org.cups4j.CupsClient;
 import org.cups4j.CupsPrinter;
 import org.cups4j.PrintRequestResult;
 import org.cups4j.operations.IppOperation;
@@ -29,7 +28,6 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.nio.ByteBuffer;
-import java.util.HashMap;
 import java.util.Map;
 
 public class IppHoldJobOperation extends IppOperation {
@@ -90,31 +88,42 @@ public class IppHoldJobOperation extends IppOperation {
   }
 
   /**
-   * Cancels a print job on the IPP server running on the given host.
-   * 
+   * Holds a print job on the IPP server running on the given host.
+   *
    * @param hostname host name
    * @param userName user name
    * @param jobID    job ID
    * @param printer  printer
-   * @return true on successful cancelation otherwise false.
+   * @param creds    credentials
+   * @return true on success otherwise false
    * @throws IOException if request fails
    */
-  public boolean holdJob(String hostname, String userName, int jobID, 
-		  CupsPrinter printer, CupsAuthentication creds) throws IOException {
+  public boolean holdJob(String hostname, String userName, int jobID,
+                         CupsPrinter printer, CupsAuthentication creds) throws IOException {
+    return sendHoldJob(createURI(hostname, "/jobs/" + jobID), userName, printer, creds);
+  }
 
-    Map<String, String> map = new HashMap<>();
+  /**
+   * Holds a print job using the scheme and authority of the given CUPS base
+   * URI.
+   *
+   * @param baseURI  CUPS base URI, e.g. {@code https://cups.example.com:631}
+   * @param userName user name
+   * @param jobID    job ID
+   * @param printer  printer
+   * @param creds    credentials
+   * @return true on success otherwise false
+   * @throws IOException in case of I/O problems
+   * @since 0.8.4
+   */
+  public boolean holdJob(URI baseURI, String userName, int jobID,
+                         CupsPrinter printer, CupsAuthentication creds) throws IOException {
+    return sendHoldJob(createURI(baseURI, "/jobs/" + jobID), userName, printer, creds);
+  }
 
-    if (userName == null) {
-      userName = CupsClient.DEFAULT_USER;
-    }
-    map.put("requesting-user-name", userName);
-
-    URI url = createURI(hostname, "/jobs/" + jobID);
-    map.put("job-uri", url.toString());
-
-    IppResult result = request(printer, url, map, creds);
-    // IppResultPrinter.print(result);
-
+  private boolean sendHoldJob(URI jobURI, String userName, CupsPrinter printer,
+                              CupsAuthentication creds) throws IOException {
+    IppResult result = requestJobOperation(printer, jobURI, userName, null, creds);
     return new PrintRequestResult(result).isSuccessfulResult();
   }
 

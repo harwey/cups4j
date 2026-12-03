@@ -39,11 +39,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   IPP requesting user is the user of the credentials
 - `numberUp(int)` and `numberUpLayout(NumberUpLayout)` added to `PrintJob.Builder` for N-up printing
   ([issue #58](https://github.com/harwey/cups4j/issues/58))
+- `CupsClient.toURI(String scheme, String host, int port)` to build a validated
+  CUPS base URI
+- URI based overloads for `cancelJob(..)`, `holdJob(..)`, `releaseJob(..)` and
+  `moveJob(..)` that keep the scheme and port of the configured CUPS URI
+
+### Changed
+
+- `cancelJob(..)`, `holdJob(..)`, `releaseJob(..)`, `moveJob(..)` and
+  `getPrintersWithoutDefault()` keep the scheme of the configured CUPS URI
+  instead of falling back to `http`
+- `CupsClient.toURI(..)` validates scheme, host and port and supports IPv6
+  literals
+- the 426 upgrade in `IppSendDocumentOperation` rebuilds the HTTPS URI instead
+  of replacing `http` in the whole URL string
 
 ### Removed
 
 - deprecated method `getPrintJobAttributes(String, String, int, int,CupsAuthentication)` was removed in IppGetJobAttributesOperation,
   use `getPrintJobAttributes(URI, String, int, CupsAuthentication)` instead
+
+### Security
+
+- basic authentication over plain HTTP is rejected by default so that
+  credentials are not sent in clear text. Set
+  `-Dcups4j.allowInsecureAuth=true` to opt in for trusted environments.
+  **Breaking change** for clients that use HTTP together with credentials.
+- CUPS base URIs are validated before they are used, which prevents user info
+  or path/query/fragment characters in the host from redirecting requests to a
+  different server
 
 
 ## [0.8.3] (16-Aug-2026)
