@@ -3,10 +3,12 @@
 .project
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
+/.settings/
 
 # Intellij
 .idea
 
 # Output directory for .jars and api docs
 /target/
-/.settings/
+/.opencode/
+/doc/issues/
