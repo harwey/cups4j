@@ -779,6 +779,10 @@ public class IppResponse {
       LOG.error("IppResponse.getEnumName(int,String): nameOfAttribute is null");
       return null;
     }
+    // CUPS combines multiple printer-type flags in one IPP enum value.
+    if ("printer-type".equals(nameOfAttribute)) {
+      return Integer.toString(value);
+    }
     int l = _attributeGroupList.size();
     for (int i = 0; i < l; i++) {
       AttributeGroup attributeGroup = _attributeGroupList.get(i);
