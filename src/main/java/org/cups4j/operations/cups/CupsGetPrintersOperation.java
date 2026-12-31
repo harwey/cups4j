@@ -16,6 +16,7 @@ package org.cups4j.operations.cups;
  */
 
 import ch.ethz.vppserver.ippclient.IppResult;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.cups4j.CupsAuthentication;
 import org.cups4j.CupsClient;
 import org.cups4j.CupsPrinter;
@@ -36,6 +37,7 @@ import java.util.Map;
 
 public class CupsGetPrintersOperation extends IppOperation {
 
+  private static final int CUPS_PRINTER_DEFAULT = 0x20000;
   private static final Logger log = LoggerFactory.getLogger(CupsGetPrintersOperation.class);
 
   public CupsGetPrintersOperation() {
@@ -58,7 +60,7 @@ public class CupsGetPrintersOperation extends IppOperation {
     Map<String, String> map = new HashMap<>();
     map.put(
             "requested-attributes",
-            "copies-supported page-ranges-supported printer-name printer-info printer-state printer-location printer-make-and-model printer-uri-supported media-supported media-default sides-supported sides-default orientation-requested-supported printer-resolution-supported printer printer-resolution-default number-up-default number-up-supported document-format-supported print-color-mode-supported print-color-mode-default device-uri media-source-supported");
+            "copies-supported page-ranges-supported printer-name printer-info printer-state printer-type printer-location printer-make-and-model printer-uri-supported media-supported media-default sides-supported sides-default orientation-requested-supported printer-resolution-supported printer printer-resolution-default number-up-default number-up-supported document-format-supported print-color-mode-supported print-color-mode-default device-uri media-source-supported");
 //    map.put("requested-attributes", "all");
     this.ippPort = cupsURL.getPort();
 
@@ -70,6 +72,7 @@ public class CupsGetPrintersOperation extends IppOperation {
         String printerLocation = null;
         String printerDescription = null;
         PrinterStateEnum printerState = null;
+        int printerType = 0;
         List<String> mediaSupportedList = new ArrayList<>();
         String mediaDefault = null;
         List<String> printerResolutionSupported = new ArrayList<>();
@@ -96,6 +99,8 @@ public class CupsGetPrintersOperation extends IppOperation {
           } else if (attr.getName().equals("printer-state")) {
             String stateName = getAttributeValue(attr);
             printerState = PrinterStateEnum.fromStateName(stateName);
+          } else if (attr.getName().equals("printer-type")) {
+            printerType = NumberUtils.toInt(getAttributeValue(attr));
           } else if (attr.getName().equals("media-default")) {
             mediaDefault = getAttributeValue(attr);
           } else if (attr.getName().equals("media-supported")) {
@@ -124,6 +129,7 @@ public class CupsGetPrintersOperation extends IppOperation {
         }
 
         CupsPrinter printer = new CupsPrinter(creds, printerURI, group.getAttribute());
+        printer.setDefault((printerType & CUPS_PRINTER_DEFAULT) != 0);
         printer.setState(printerState);
         if (printerState != null) {
           printer.setPrinterState(printerState.getStateName());

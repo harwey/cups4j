@@ -15,9 +15,12 @@
 package ch.ethz.vppserver.ippclient;
 
 import org.apache.commons.io.FileUtils;
+import org.cups4j.CupsAuthentication;
+import org.cups4j.CupsPrinter;
 import org.cups4j.PrinterStateEnum;
 import org.cups4j.ipp.attributes.Attribute;
 import org.cups4j.ipp.attributes.AttributeGroup;
+import org.cups4j.operations.cups.CupsGetPrintersOperation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,13 +29,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for class {@link IppResponse}.
@@ -94,6 +103,54 @@ public class IppResponseTest {
         String stateName = attributeGroup.getAttribute("printer-state").getAttributeValue().get(0).getValue();
         assertEquals(expectedName, stateName);
         assertEquals(expectedState, PrinterStateEnum.fromStateName(stateName));
+    }
+
+    @Test
+    public void testGetPrintersMarksOnlyTheServerDefault() throws IOException {
+        class PrinterListOperation extends CupsGetPrintersOperation {
+            int requests;
+            List<String> requestedAttributes;
+
+            @Override
+            public IppResult request(CupsPrinter printer, URI uri, Map<String, String> map, CupsAuthentication creds)
+                    throws IOException {
+                requests++;
+                requestedAttributes = List.of(map.get("requested-attributes").split(" "));
+                return ippResponse.getResponse(createPrinterListResponse());
+            }
+        }
+
+        PrinterListOperation operation = new PrinterListOperation();
+        List<CupsPrinter> printers = operation.getPrinters(URI.create("https://cups.example.com:631"), null);
+        assertEquals(1, operation.requests);
+        assertEquals(3, printers.size());
+        assertAll(
+                () -> assertTrue(operation.requestedAttributes.contains("printer-type")),
+                () -> assertEquals(Integer.toString(0x20008), printers.get(1).getAttribute("printer-type").getValue()),
+                () -> assertFalse(printers.get(0).isDefault()),
+                () -> assertTrue(printers.get(1).isDefault()),
+                () -> assertFalse(printers.get(2).isDefault()));
+    }
+
+    private ByteBuffer createPrinterListResponse() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeShort(0x0101);
+        out.writeShort(0x0000);
+        out.writeInt(1);
+        out.writeByte(0x01);
+        writeTextAttribute(out, 0x47, "attributes-charset", "utf-8", StandardCharsets.US_ASCII);
+        writeTextAttribute(out, 0x48, "attributes-natural-language", "en", StandardCharsets.US_ASCII);
+        out.writeByte(0x04);
+        writeTextAttribute(out, 0x42, "printer-name", "color", StandardCharsets.US_ASCII);
+        writeEnumAttribute(out, "printer-type", 0x08);
+        out.writeByte(0x04);
+        writeTextAttribute(out, 0x42, "printer-name", "default-color", StandardCharsets.US_ASCII);
+        writeEnumAttribute(out, "printer-type", 0x20000 | 0x08);
+        out.writeByte(0x04);
+        writeTextAttribute(out, 0x42, "printer-name", "no-type", StandardCharsets.US_ASCII);
+        out.writeByte(0x03);
+        return ByteBuffer.wrap(bytes.toByteArray());
     }
 
     private IppResult readIppResponse(String filename) throws IOException {
