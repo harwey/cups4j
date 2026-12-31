@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `getPrinters()` marks the CUPS server's default printer when the server
+  reports the `printer-type` attribute
+  ([issue #57](https://github.com/harwey/cups4j/issues/57))
+- `PrinterStateEnum.PRINTING` is deprecated in favor of `PROCESSING`; `switch`
+  case labels must be updated to `PROCESSING` when recompiling
+  ([issue #102](https://github.com/harwey/cups4j/issues/102))
+
+
+## [0.8.4] (29-Dec-2026)
+
+### Fixed
+
 - `getJobs(..)` returns the creation and completion time of a job, because
   `time-at-creation` and `time-at-completed` are now requested and evaluated
   ([issue #67](https://github.com/harwey/cups4j/issues/67))
@@ -23,9 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([issue #68](https://github.com/harwey/cups4j/issues/68))
 - `PrinterStateEnum` uses the IPP-compliant name `processing` for state 4
   ([issue #102](https://github.com/harwey/cups4j/issues/102))
-- `getPrinters()` marks the CUPS server's default printer when the server
-  reports the `printer-type` attribute
-  ([issue #57](https://github.com/harwey/cups4j/issues/57))
 
 ### Added
 
@@ -58,9 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   literals
 - the 426 upgrade in `IppSendDocumentOperation` rebuilds the HTTPS URI instead
   of replacing `http` in the whole URL string
-- `PrinterStateEnum.PRINTING` is deprecated in favor of `PROCESSING`; `switch`
-  case labels must be updated to `PROCESSING` when recompiling
-  ([issue #102](https://github.com/harwey/cups4j/issues/102))
 
 ### Removed
 
