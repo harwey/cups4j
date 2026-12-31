@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `getPrinters()` marks the CUPS server's default printer when the server
   reports the `printer-type` attribute
   ([issue #57](https://github.com/harwey/cups4j/issues/57))
+- `PrinterStateEnum` uses the IPP-compliant name `processing` for state 4
+  ([issue #102](https://github.com/harwey/cups4j/issues/102))
+
+### CHANGED
+
 - `PrinterStateEnum.PRINTING` is deprecated in favor of `PROCESSING`; `switch`
   case labels must be updated to `PROCESSING` when recompiling
   ([issue #102](https://github.com/harwey/cups4j/issues/102))
@@ -33,8 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `getPrinterOnCurrentHost(..)` rejects unsafe paths (traversal, absolute URLs,
   query or fragment)
   ([issue #68](https://github.com/harwey/cups4j/issues/68))
-- `PrinterStateEnum` uses the IPP-compliant name `processing` for state 4
-  ([issue #102](https://github.com/harwey/cups4j/issues/102))
 
 ### Added
 
